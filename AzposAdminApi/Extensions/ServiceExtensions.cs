@@ -1,6 +1,7 @@
 using AzposAdminApi.Repositories.Akuntansi;
 using AzposAdminApi.Repositories.Identity;
 using AzposAdminApi.Repositories.Masterdata;
+using AzposAdminApi.Repositories.Subscription;
 using AzposAdminApi.Services;
 
 namespace AzposAdminApi.Extensions
@@ -37,6 +38,10 @@ namespace AzposAdminApi.Extensions
             #region Identity
             collection.AddTransient<UserRepository>();
             collection.AddTransient<RoleRepository>();
+            #endregion
+
+            #region Subscription
+            collection.AddTransient<SubscriptionRepository>();
             #endregion
 
             #region Services

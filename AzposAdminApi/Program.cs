@@ -21,8 +21,16 @@ builder.Services.AddCors(options =>
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
-var azposAdminApiConnectionString = builder.Configuration.GetConnectionString("AzzamPOSPostgreSQL");
+var azposApiConnectionString = builder.Configuration.GetConnectionString("AzzamPOSPostgreSQL");
 builder.Services.AddDbContext<AzPosDBContext>(options =>
+{
+    options.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
+    options.UseNpgsql(azposApiConnectionString);
+    options.UseExceptionProcessor();
+});
+
+var azposAdminApiConnectionString = builder.Configuration.GetConnectionString("AzposAdminPostgreSQL");
+builder.Services.AddDbContext<AzposAdminDBContext>(options =>
 {
     options.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
     options.UseNpgsql(azposAdminApiConnectionString);
