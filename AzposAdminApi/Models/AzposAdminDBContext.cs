@@ -9,5 +9,6 @@ namespace AzposAdminApi.Models
 
         public DbSet<SubscriptionPlanModel> SubscriptionPlan { get; set; }
         public DbSet<SubscriptionFeatureModel> SubscriptionFeature { get; set; }
+        public DbSet<TenantSubscriptionModel> TenantSubscription { get; set; }
     }
 }

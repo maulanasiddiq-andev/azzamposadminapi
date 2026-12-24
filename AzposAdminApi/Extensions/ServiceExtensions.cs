@@ -42,6 +42,7 @@ namespace AzposAdminApi.Extensions
 
             #region Subscription
             collection.AddTransient<SubscriptionRepository>();
+            collection.AddTransient<TenantSubscriptionRepository>();
             #endregion
 
             #region Services

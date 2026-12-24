@@ -128,6 +128,60 @@ namespace AzposAdminApi.Migrations
 
                     b.ToTable("SubscriptionPlan");
                 });
+
+            modelBuilder.Entity("AzposAdminApi.Models.Subscription.TenantSubscriptionModel", b =>
+                {
+                    b.Property<string>("TenantSubscriptionId")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("ActiveFromDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ActiveUntilDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Deskripsi")
+                        .HasColumnType("text");
+
+                    b.Property<int>("MasaAktif")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("ModifiedTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RecordStatus")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SubscriptionPlanId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantSubscriptionId");
+
+                    b.ToTable("TenantSubscription");
+                });
 #pragma warning restore 612, 618
         }
     }
