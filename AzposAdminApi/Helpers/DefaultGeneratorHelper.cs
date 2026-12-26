@@ -37,6 +37,24 @@ namespace AzposAdminApi.Helpers
             await GenerateUser(roleAdmin.RoleId, roleAdmin.Name, "Admin " + nama, admin, "5017443038"); //Admin 
         }
 
+        public async Task<List<string>> GenerateFirstAdminWithReturn(string nama)
+        {
+            var roleAll = await GenerateRoleAllAkses();
+            var roleAdmin = await GenerateRoleAdmin();
+
+            nama = nama.Replace(" ", "");
+            nama = nama.Trim();
+            nama = nama.ToLower();
+
+            string inovasyAdmin = "Inovasy" + nama;
+            string admin = "Admin" + nama;
+
+            await GenerateUser(roleAll.RoleId, roleAll.Name, "Inovasy Admin " + nama, inovasyAdmin, "5017443038"); //IT Admin
+            await GenerateUser(roleAdmin.RoleId, roleAdmin.Name, "Admin " + nama, admin, "5017443038"); //Admin 
+
+            return new List<string> { inovasyAdmin, admin };
+        }
+
         public async Task<RoleModel> GenerateRoleAllAkses()
         {
             RoleModel roleAdmin = new()

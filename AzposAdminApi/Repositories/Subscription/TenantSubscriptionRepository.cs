@@ -211,7 +211,7 @@ namespace AzposAdminApi.Repositories.Subscription
 
                     // Add Admin
                     DefaultGeneratorHelper generatorHelper = new(tenant.CreatedBy, tenant.TenantId, dBContext);
-                    await generatorHelper.GenerateFirstAdmin(tenant.Nama);
+                    var adminUsers = await generatorHelper.GenerateFirstAdminWithReturn(tenant.Nama);
 
                     await adminDBContext.SaveChangesAsync();
                     await transaction.CommitAsync();
@@ -221,13 +221,13 @@ namespace AzposAdminApi.Repositories.Subscription
 
                 return tenant;
             }
-            catch (KnownException ex)
+            catch (KnownException)
             {
                 // await transaction.RollbackAsync();
 
                 throw;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 // await transaction.RollbackAsync();
 
