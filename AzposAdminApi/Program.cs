@@ -1,6 +1,8 @@
 using AzposAdminApi.Extensions;
+using AzposAdminApi.Helpers;
 using AzposAdminApi.Models;
 using AzposAdminApi.Services;
+using AzposAdminApi.Settings;
 using EntityFramework.Exceptions.PostgreSQL;
 using Microsoft.EntityFrameworkCore;
 
@@ -51,6 +53,12 @@ builder.Services.AddControllers();
 
 //Automapper
 builder.Services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());
+
+// Email
+builder.Services.Configure<EmailSettings>(
+    builder.Configuration.GetSection(EmailSettings.SectionName));
+
+builder.Services.AddTransient<EmailService>();
 
 var app = builder.Build();
 
