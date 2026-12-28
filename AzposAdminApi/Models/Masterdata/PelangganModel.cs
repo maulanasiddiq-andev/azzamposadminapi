@@ -25,14 +25,14 @@ namespace AzposAdminApi.Models.Masterdata
 
         public string? WilayahId { get; set; }
 
-        public string? DetailWilayah { get; set; }
+        // public string? DetailWilayah { get; set; }
 
         [Required]
         public string Alamat { get; set; } = string.Empty;
 
         public string? KaryawanId { get; set; }
 
-        public string? NamaSales { get; set; }
+        // public string? NamaSales { get; set; }
 
         public DateTime TanggalJoin { get; set; }
 
