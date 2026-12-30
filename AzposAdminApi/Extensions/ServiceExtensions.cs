@@ -1,3 +1,4 @@
+using AzposAdminApi.Repositories.AdminIdentity;
 using AzposAdminApi.Repositories.Akuntansi;
 using AzposAdminApi.Repositories.Identity;
 using AzposAdminApi.Repositories.Masterdata;
@@ -10,6 +11,11 @@ namespace AzposAdminApi.Extensions
     {
         public static void RegisterRepositories(this IServiceCollection collection)
         {
+            #region AdminIdentity
+            collection.AddTransient<AdminRepository>();
+            collection.AddTransient<AdminTokenLoginRepository>();
+            #endregion
+
             #region  Akuntansi
             collection.AddTransient<AkunRepository>();
             collection.AddTransient<JenisAkunRepository>();
