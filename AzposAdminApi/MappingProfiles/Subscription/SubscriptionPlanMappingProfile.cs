@@ -8,8 +8,11 @@ namespace AzposAdminApi.MappingProfiles.Subscription
     {
         public SubscriptionPlanMappingProfile()
         {
-            CreateMap<SubscriptionPlanModel, SubscriptionPlanDto>();
-            CreateMap<SubscriptionPlanDto, SubscriptionPlanModel>();
+            CreateMap<SubscriptionPlanModel, SubscriptionPlanDto>()
+                .ForMember(d => d.Features, o => o.Ignore());
+
+            CreateMap<SubscriptionFeatureModel, SelectFeatureDto>()
+                .ForMember(d => d.IsSelected, o => o.MapFrom(_ => true));
         }
     }
 }

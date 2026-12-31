@@ -9,22 +9,22 @@ namespace AzposAdminApi.Dtos.Subscription
         public int Harga { get; set; }
         public int MasaAktif { get; set; }
         public bool IsTrial { get; set; }
-        public List<SubscriptionFeatureDto> Features { get; set; } = new();
+
+        // null = not loaded (list page)
+        public List<SelectFeatureDto>? Features { get; set; }
     }
 
-    public class SubscriptionPlanAddValidator : AbstractValidator<SubscriptionPlanDto>
+    public class SubscriptionPlanValidator : AbstractValidator<SubscriptionPlanDto>
     {
-        public SubscriptionPlanAddValidator()
+        public SubscriptionPlanValidator()
         {
             RuleFor(x => x.Nama)
                 .NotEmpty().WithMessage("Nama Tidak Boleh Kosong");
 
-            // Not a trial: Harga must be greater than 0
             RuleFor(x => x.Harga)
                 .GreaterThan(0).WithMessage("Harga Harus Lebih Besar Dari 0")
                 .When(x => !x.IsTrial);
 
-            // Trial: Harga can be 0 (but not negative)
             RuleFor(x => x.Harga)
                 .GreaterThanOrEqualTo(0).WithMessage("Harga Tidak Boleh Negatif")
                 .When(x => x.IsTrial);

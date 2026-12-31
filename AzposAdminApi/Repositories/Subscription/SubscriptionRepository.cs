@@ -16,319 +16,210 @@ namespace AzposAdminApi.Repositories.Subscription
     public class SubscriptionRepository
     {
         private readonly AzposAdminDBContext dBContext;
-        private readonly ActionModelHelper actionModelHelper = new ActionModelHelper();
-        private readonly string tableName = "SubscriptionPlan";
         private readonly IMapper imapper;
-        public SubscriptionRepository(
-            AzposAdminDBContext dBContext, 
-            IMapper imapper
-        )
+        private readonly ActionModelHelper actionModelHelper = new ActionModelHelper();
+
+        public SubscriptionRepository(AzposAdminDBContext dBContext, IMapper imapper)
         {
             this.dBContext = dBContext;
             this.imapper = imapper;
         }
 
-        public async Task CreateAsync(SubscriptionPlanModel subscriptionPlan)
+        private IQueryable<SubscriptionPlanModel> Plans =>
+            dBContext.SubscriptionPlan.Where(a => a.RecordStatus != RecordStatusConstant.Deleted);
+
+        public async Task CreateAsync(SubscriptionPlanModel subscriptionPlan, List<SelectFeatureDto>? features)
         {
-            if (subscriptionPlan is null)
-            {
-                throw new KnownException(ErrorMessageConstant.ItemNotFound.ReplaceData("Subscription Plan"));
-            }
+            // This generates SubscriptionPlanId, which the features need
+            actionModelHelper.AssignCreateModel(subscriptionPlan, "SubscriptionPlan", "", null);
 
-            if (subscriptionPlan is null)
-            {
-                throw new KnownException(ErrorMessageConstant.ItemNotFound.ReplaceData("Subscription Plan"));
-            }
+            dBContext.Add(subscriptionPlan);
+            AddFeatures(subscriptionPlan, features);
 
-            using var transaction = dBContext.Database.BeginTransaction();
-            try
-            {
-                // string createdBy = userId ?? "Generator";
-                string createdBy = "";
-
-                actionModelHelper.AssignCreateModel(subscriptionPlan, tableName, createdBy, null);
-
-                // subscriptionPlan.Kode = await GenerateKodeSubscriptionPlan();
-
-                dBContext.Add(subscriptionPlan);
-                await dBContext.SaveChangesAsync();
-
-                await transaction.CommitAsync();
-            }
-            catch (KnownException ex)
-            {
-                await transaction.RollbackAsync();
-
-                throw new KnownException(ex.Message);
-            }
-            catch (Exception ex)
-            {
-                await transaction.RollbackAsync();
-
-                // activityLogService.SaveErrorLog(ex, "Create SubscriptionPlan", userId, subscriptionPlanId);
-                throw new Exception(ex.Message);
-            }
+            // One save, so the plan and features succeed or fail together
+            await dBContext.SaveChangesAsync();
         }
 
-        public async Task<SearchSortPagingResponseDto> SearchSortFilterPagingAsync(SearchSortFilterPagingDto searchSortFilterPaging)
+        private void AddFeatures(SubscriptionPlanModel plan, List<SelectFeatureDto>? features)
         {
-            IQueryable<SubscriptionPlanModel> listSubscriptionPlanQuery = dBContext.SubscriptionPlan
-                .AsQueryable();
+            if (features is null)
+                return;
 
-            #region Filtering
-            string? recordStatus = searchSortFilterPaging.RecordStatus;
+            var allFeatures = FeatureMappingHelper.GetAllFeatures().ToDictionary(f => f.Name);
 
-            // if (string.IsNullOrEmpty(recordStatus))
-            // {
-            //     listSubscriptionPlanQuery = listSubscriptionPlanQuery.Where(a => a.RecordStatus.ToLower().Equals(RecordStatusConstant.Active.ToLower())).AsQueryable();
-            // }
-            // else if (recordStatus.ToLower() == RecordStatusConstant.ActiveInActive.ToLower())
-            // {
-            //     listSubscriptionPlanQuery = listSubscriptionPlanQuery
-            //         .Where(a => a.RecordStatus.ToLower().Equals(RecordStatusConstant.Active.ToLower()) ||
-            //     a.RecordStatus.ToLower().Equals(RecordStatusConstant.InActive.ToLower())).AsQueryable();
-            // }
-            // else if (recordStatus.ToLower() != RecordStatusConstant.All.ToLower())
-            // {
-            //     listSubscriptionPlanQuery = listSubscriptionPlanQuery.Where(a => a.RecordStatus.ToLower().Equals(recordStatus.ToLower())).AsQueryable();
-            // }
-            #endregion
-
-            #region searching
-            if (!string.IsNullOrEmpty(searchSortFilterPaging.Search))
+            foreach (var name in features.Where(f => f.IsSelected).Select(f => f.Name).Distinct())
             {
-                string search = searchSortFilterPaging.Search.ToLower();
+                if (!allFeatures.TryGetValue(name, out var feature))
+                    throw new KnownException(ErrorMessageConstant.WrongFormat);
 
-                listSubscriptionPlanQuery = listSubscriptionPlanQuery.Where(a => a.Nama.ToLower().Contains(search)).AsQueryable();
-            }
-            #endregion
-
-            #region ordering
-
-            string? sortBy = searchSortFilterPaging.SortBy;
-            string? sortDir = searchSortFilterPaging.SortDir;
-
-            // Set default ordering
-            if (string.IsNullOrEmpty(sortDir))
-                sortDir = "asc";
-
-            if (string.IsNullOrEmpty(sortBy))
-                sortBy = "nama";
-
-            sortDir = sortDir.ToLower();
-            sortBy = sortBy.ToLower();
-
-            switch (sortBy)
-            {
-                case "nama":
-                    if (sortDir == "asc")
-                    {
-                        listSubscriptionPlanQuery = listSubscriptionPlanQuery.OrderBy(a => a.Nama)
-                            .ThenBy(a => a.SubscriptionPlanId).AsQueryable();
-                    }
-                    else
-                    {
-                        listSubscriptionPlanQuery = listSubscriptionPlanQuery.OrderByDescending(a => a.Nama)
-                            .ThenBy(a => a.SubscriptionPlanId).AsQueryable();
-                    }
-                    break;
-                case "deskripsi":
-                    if (sortDir == "asc")
-                    {
-                        listSubscriptionPlanQuery = listSubscriptionPlanQuery.OrderBy(a => a.Deskripsi)
-                            .ThenBy(a => a.SubscriptionPlanId).AsQueryable();
-                    }
-                    else
-                    {
-                        listSubscriptionPlanQuery = listSubscriptionPlanQuery.OrderByDescending(a => a.Deskripsi)
-                            .ThenBy(a => a.SubscriptionPlanId).AsQueryable();
-                    }
-                    break;
-                case "recordstatus":
-                    if (sortDir == "asc")
-                    {
-                        listSubscriptionPlanQuery = listSubscriptionPlanQuery.OrderBy(a => a.RecordStatus)
-                            .ThenBy(a => a.SubscriptionPlanId).AsQueryable();
-                    }
-                    else
-                    {
-                        listSubscriptionPlanQuery = listSubscriptionPlanQuery.OrderByDescending(a => a.RecordStatus)
-                            .ThenBy(a => a.SubscriptionPlanId).AsQueryable();
-                    }
-                    break;
-            }
-            #endregion
-
-            #region total item
-            int totalItem = 0;
-            if (searchSortFilterPaging.IsCount)
-            {
-                totalItem = await listSubscriptionPlanQuery.CountAsync();
-            }
-
-            #endregion
-
-            #region mappingObject
-            int skip = searchSortFilterPaging.PageIndex * searchSortFilterPaging.PageSize;
-            int take = searchSortFilterPaging.PageSize;
-
-            List<SubscriptionPlanModel> listSubscriptionPlan = await listSubscriptionPlanQuery.Skip(skip).Take(take).ToListAsync();
-
-            List<SubscriptionPlanDto> listSubscriptionPlanDto = imapper.Map<List<SubscriptionPlanDto>>(listSubscriptionPlan);
-
-            SearchSortPagingResponseDto objectResult = new()
-            {
-                Items = listSubscriptionPlanDto,
-                TotalItem = totalItem,
-                CurrentPage = searchSortFilterPaging.PageIndex,
-                PageSize = searchSortFilterPaging.PageSize
-            };
-
-            #endregion
-
-            return objectResult;
-        }
-
-        public async Task<SubscriptionPlanModel?> FindByIdAsync(string id)
-        {
-            SubscriptionPlanModel? role = await dBContext.SubscriptionPlan
-                .SingleOrDefaultAsync(a => a.SubscriptionPlanId.Equals(id));
-
-            return role;
-        }
-
-        public async Task<SubscriptionPlanWithFeatureDto> FindByIdWithAssignUnassignFeaturesAsync(string subscriptionPlanId)
-        {
-            SubscriptionPlanModel? subscriptionPlan = await dBContext.SubscriptionPlan
-                                                .SingleOrDefaultAsync(a => a.SubscriptionPlanId.Equals(subscriptionPlanId));
-            
-            if (subscriptionPlan is null)
-                throw new KnownException(ErrorMessageConstant.ItemNotFound.ReplaceData("Subscription Plan"));
-            
-            SubscriptionPlanWithFeatureDto subscriptionWithFeature = new()
-            {
-                SubscriptionPlanId = subscriptionPlan.SubscriptionPlanId,
-                Nama = subscriptionPlan.Nama
-            };
-
-            List<SelectFeatureDto> subscriptionFeatures = await FindFeaturesAssignUnassignBySubscriptionPlanIdAsync(subscriptionPlanId);
-
-            subscriptionWithFeature.Features = subscriptionFeatures;
-
-            return subscriptionWithFeature;
-        }
-
-        public async Task<SubscriptionPlanDto?> FindByIdWithFeaturesAsync(string subscriptionPlanId)
-        {
-            SubscriptionPlanModel? subscriptionPlan = await dBContext.SubscriptionPlan
-                .SingleOrDefaultAsync(a => a.SubscriptionPlanId.Equals(subscriptionPlanId));
-
-            SubscriptionPlanDto subscriptionPlanDto = imapper.Map<SubscriptionPlanDto>(subscriptionPlan);
-
-            List<SubscriptionFeatureModel> subscriptionFeatures = await GetSubscriptionFeatureBySubscriptionPlanIdAsync(subscriptionPlanId);
-
-            subscriptionPlanDto.Features = imapper.Map<List<SubscriptionFeatureDto>>(subscriptionFeatures);
-
-            return subscriptionPlanDto;
-        }
-
-        public async Task<List<SelectFeatureDto>> FindFeaturesAssignUnassignBySubscriptionPlanIdAsync(string subscriptionPlanId)
-        {
-            var features = FeatureMappingHelper.GetAllFeatures();
-
-            List<SelectFeatureDto> selectFeatureDtos = new List<SelectFeatureDto>();
-
-            List<SubscriptionFeatureModel> assignedFeatures = await GetSubscriptionFeatureBySubscriptionPlanIdAsync(subscriptionPlanId);
-
-            if (features != null && features.Any())
-            {
-                foreach (var feature in features)
+                var model = new SubscriptionFeatureModel
                 {
-                    SelectFeatureDto selectFeature = new SelectFeatureDto()
-                    {
-                        Category = feature.Category,
-                        Name = feature.Name,
-                        Feature = feature.Feature,
-                        IsSelected = false
-                    };
+                    SubscriptionPlanId = plan.SubscriptionPlanId,
+                    SubscriptionPlanNama = plan.Nama,
+                    Category = feature.Category,
+                    Feature = feature.Feature,
+                    Name = feature.Name,
+                    RecordStatus = RecordStatusConstant.Active
+                };
 
-                    selectFeature.IsSelected = assignedFeatures.Exists(a => a.Name.Equals(feature.Name));
-
-                    selectFeatureDtos.Add(selectFeature);
-                }
+                actionModelHelper.AssignCreateModel(model, "SubscriptionFeature", "Admin", null);
+                dBContext.Add(model);
             }
-
-            selectFeatureDtos = selectFeatureDtos.OrderBy(a => a.Category).ThenBy(a => a.Feature).ToList();
-
-            return selectFeatureDtos;
         }
 
-        public async Task<List<SubscriptionFeatureModel>> GetSubscriptionFeatureBySubscriptionPlanIdAsync(string subscriptionPlanId)
+        // List page: no features
+        public async Task<SearchSortPagingResponseDto> SearchSortFilterPagingAsync(SearchSortFilterPagingDto filter)
         {
-            List<SubscriptionFeatureModel> subscriptionFeatures = await dBContext.SubscriptionFeature
-                .Where(a => a.SubscriptionPlanId.Equals(subscriptionPlanId) && a.RecordStatus.Equals(RecordStatusConstant.Active))
+            var query = Plans;
+
+            string? recordStatus = filter.RecordStatus;
+            if (!string.IsNullOrEmpty(recordStatus)
+                && !recordStatus.Equals(RecordStatusConstant.All, StringComparison.OrdinalIgnoreCase)
+                && !recordStatus.Equals(RecordStatusConstant.ActiveInActive, StringComparison.OrdinalIgnoreCase))
+            {
+                string status = recordStatus.ToLower();
+                query = query.Where(a => a.RecordStatus.ToLower() == status);
+            }
+
+            if (!string.IsNullOrEmpty(filter.Search))
+            {
+                string search = filter.Search.ToLower();
+                query = query.Where(a => a.Nama.ToLower().Contains(search));
+            }
+
+            bool asc = string.IsNullOrEmpty(filter.SortDir) || filter.SortDir.ToLower() == "asc";
+
+            var ordered = filter.SortBy?.ToLower() switch
+            {
+                "deskripsi" => asc ? query.OrderBy(a => a.Deskripsi) : query.OrderByDescending(a => a.Deskripsi),
+                "recordstatus" => asc ? query.OrderBy(a => a.RecordStatus) : query.OrderByDescending(a => a.RecordStatus),
+                _ => asc ? query.OrderBy(a => a.Nama) : query.OrderByDescending(a => a.Nama)
+            };
+
+            int totalItem = filter.IsCount ? await query.CountAsync() : 0;
+
+            var plans = await ordered.ThenBy(a => a.SubscriptionPlanId)
+                .Skip(filter.PageIndex * filter.PageSize)
+                .Take(filter.PageSize)
+                .ToListAsync();
+
+            return new SearchSortPagingResponseDto
+            {
+                Items = imapper.Map<List<SubscriptionPlanDto>>(plans),
+                TotalItem = totalItem,
+                CurrentPage = filter.PageIndex,
+                PageSize = filter.PageSize
+            };
+        }
+
+        // Detail page: assigned features only
+        public async Task<SubscriptionPlanDto?> FindByIdWithFeaturesAsync(string id)
+        {
+            var plan = await Plans.SingleOrDefaultAsync(a => a.SubscriptionPlanId == id);
+            if (plan is null)
+                return null;
+
+            var dto = imapper.Map<SubscriptionPlanDto>(plan);
+            dto.Features = imapper.Map<List<SelectFeatureDto>>(await GetAssignedFeaturesAsync(id));
+
+            return dto;
+        }
+
+        // Edit page: assigned and unassigned features
+        public async Task<SubscriptionPlanDto?> FindByIdWithAssignUnassignFeaturesAsync(string id)
+        {
+            var plan = await Plans.SingleOrDefaultAsync(a => a.SubscriptionPlanId == id);
+            if (plan is null)
+                return null;
+
+            var assigned = (await GetAssignedFeaturesAsync(id)).Select(a => a.Name).ToHashSet();
+
+            var dto = imapper.Map<SubscriptionPlanDto>(plan);
+            dto.Features = FeatureMappingHelper.GetAllFeatures()
+                .Select(f => new SelectFeatureDto
+                {
+                    Category = f.Category,
+                    Feature = f.Feature,
+                    Name = f.Name,
+                    IsSelected = assigned.Contains(f.Name)
+                })
+                .OrderBy(f => f.Category).ThenBy(f => f.Feature)
+                .ToList();
+
+            return dto;
+        }
+
+        // Metadata and features in one save
+        public async Task UpdateAsync(string id, SubscriptionPlanDto dto)
+        {
+            if (dto.Features is null)
+                throw new KnownException(ErrorMessageConstant.MethodParameterNull);
+
+            if (!string.IsNullOrEmpty(dto.RecordStatus)
+                && dto.RecordStatus != RecordStatusConstant.Active
+                && dto.RecordStatus != RecordStatusConstant.InActive)
+                throw new KnownException(ErrorMessageConstant.WrongFormat);
+
+            // AsTracking is required: your context defaults to NoTracking
+            var plan = await Plans.AsTracking().SingleOrDefaultAsync(a => a.SubscriptionPlanId == id);
+            if (plan is null)
+                throw new KnownException(ErrorMessageConstant.ItemNotFound.ReplaceData("Subscription Plan"));
+
+            // Reject the update if someone else changed the plan in the meantime
+            dBContext.Entry(plan).Property(a => a.Version).OriginalValue = dto.Version;
+
+            plan.Nama = dto.Nama;
+            plan.Harga = dto.Harga;
+            plan.MasaAktif = dto.MasaAktif;
+            plan.IsTrial = dto.IsTrial;
+            plan.Deskripsi = dto.Deskripsi;
+            if (!string.IsNullOrEmpty(dto.RecordStatus))
+                plan.RecordStatus = dto.RecordStatus;
+
+            actionModelHelper.AssignUpdateModel(plan, "Admin");
+
+            dBContext.RemoveRange(await GetAssignedFeaturesAsync(id));
+
+            AddFeatures(plan, dto.Features);
+
+            await SaveWithConcurrencyCheckAsync();
+        }
+
+        // Soft delete
+        public async Task DeleteAsync(string id)
+        {
+            var plan = await Plans.AsTracking().SingleOrDefaultAsync(a => a.SubscriptionPlanId == id);
+            if (plan is null)
+                throw new KnownException(ErrorMessageConstant.ItemNotFound.ReplaceData("Subscription Plan"));
+
+            bool inUse = await dBContext.TenantSubscription
+                .AnyAsync(a => a.SubscriptionPlanId == id && a.ActiveUntilDate > DateTime.UtcNow);
+            if (inUse)
+                throw new KnownException(ErrorMessageConstant.ItemAlreadyUsed);
+
+            actionModelHelper.AssignDeleteModel(plan, "Admin");
+
+            await SaveWithConcurrencyCheckAsync();
+        }
+
+        public List<SubscriptionFeatureDto> GetAllFeatures() => FeatureMappingHelper.GetAllFeatures();
+
+        private Task<List<SubscriptionFeatureModel>> GetAssignedFeaturesAsync(string id) =>
+            dBContext.SubscriptionFeature
+                .Where(a => a.SubscriptionPlanId == id && a.RecordStatus == RecordStatusConstant.Active)
                 .OrderBy(a => a.Category).ThenBy(a => a.Feature)
                 .ToListAsync();
 
-            return subscriptionFeatures;
-        }
-
-        public async Task UpdateRoleModulByListModuleAsync(SubscriptionPlanWithFeatureDto subscriptionPlanWithFeature)
+        private async Task SaveWithConcurrencyCheckAsync()
         {
-            if (subscriptionPlanWithFeature is null && subscriptionPlanWithFeature?.SubscriptionPlanId is null)
+            try
             {
-                throw new KnownException(ErrorMessageConstant.MethodParameterNull);
-            }
-
-            // Remove existing role modul
-            List<SubscriptionFeatureModel> SubscriptionFeatureToRemove = await GetSubscriptionFeatureBySubscriptionPlanIdAsync(subscriptionPlanWithFeature.SubscriptionPlanId);
-
-            if (SubscriptionFeatureToRemove != null)
-            {
-                // Remove Features
-                dBContext.RemoveRange(SubscriptionFeatureToRemove);
-            }
-
-            var selectedFeatures = subscriptionPlanWithFeature.Features.Where(a => a.IsSelected.Equals(true)).ToList();
-
-            if (selectedFeatures.Count > 0)
-            {
-                // Add new selected role
-                List<SubscriptionFeatureModel> featureToAdd = new List<SubscriptionFeatureModel>();
-                foreach (SelectFeatureDto selectFeature in selectedFeatures)
-                {
-                    var subscriptionFeature = new SubscriptionFeatureModel
-                    {
-                        SubscriptionPlanId = subscriptionPlanWithFeature.SubscriptionPlanId,
-                        SubscriptionPlanNama = subscriptionPlanWithFeature.Nama,
-                        Category = selectFeature.Category,
-                        Feature = selectFeature.Feature,
-                        Name = selectFeature.Name,
-                        RecordStatus = RecordStatusConstant.Active
-                    };
-
-
-                    actionModelHelper.AssignCreateModel(subscriptionFeature, "SubscriptionFeature", "Admin", "");
-
-                    featureToAdd.Add(subscriptionFeature);
-                }
-
-                dBContext.AddRange(featureToAdd);
                 await dBContext.SaveChangesAsync();
             }
-
-            // //Remove Relate User from Memory
-            // List<string> usersId = await dBContext.UserRole.AsNoTracking()
-            //    .Where(a => a.TenantId.Equals(tenantId) && a.SubscriptionPlanId.Equals(subscriptionPlanWithFeature.SubscriptionPlanId))
-            //    .Select(a => a.UserId).ToListAsync();
-
-            // cacheService.RemoveUserRelatedCache(usersId);
-        }
-
-        public List<SubscriptionFeatureDto> GetAllFeatures()
-        {
-            var features = FeatureMappingHelper.GetAllFeatures();
-            return features;
+            catch (DbUpdateConcurrencyException)
+            {
+                throw new KnownException(ErrorMessageConstant.ItemAlreadyChanged);
+            }
         }
     }
 }
