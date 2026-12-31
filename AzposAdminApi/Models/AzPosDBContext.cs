@@ -43,6 +43,7 @@ namespace AzposAdminApi.Models
         public DbSet<UserModel> User { get; set; }
         public DbSet<UserRoleModel> UserRole { get; set; }
         public DbSet<UserNotifikasiModel> UserNotifikasi { get; set; }
+        public DbSet<UserTokenLoginModel> UserTokenLogin { get; set; }
         #endregion
     }
 }
