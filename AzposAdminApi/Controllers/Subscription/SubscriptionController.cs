@@ -15,208 +15,96 @@ namespace AzposAdminApi.Controllers.Subscription
     public class SubscriptionController : ControllerBase
     {
         private readonly SubscriptionRepository subscriptionRepository;
+
         public SubscriptionController(SubscriptionRepository subscriptionRepository)
         {
             this.subscriptionRepository = subscriptionRepository;
         }
 
-        [Route("search")]
-        [HttpGet]
-        public async Task<BaseResponse> SearchSortFilterPagingAsync([FromQuery] SearchSortFilterPagingDto searchSortFilter)
-        {
-            try
-            {
-                if (searchSortFilter is null)
-                    throw new KnownException(ErrorMessageConstant.MethodParameterNull);
-
-                var listSubscriptionPlan = await subscriptionRepository.SearchSortFilterPagingAsync(searchSortFilter);
-
-                return new BaseResponse(true, listSubscriptionPlan);
-            }
-            catch (KnownException ex)
-            {
-                // if (ex.IsSaveToLog)
-                // {
-                //     activityLogService.SaveErrorLog(ex, this.GetActionName(), this.GetUserId(), this.GetTenantId(), searchSortFilter.ConvertToJson());
-                // }
-
-                return new BaseResponse(false, ex.Message);
-            }
-            catch (Exception)
-            {
-                // activityLogService.SaveErrorLog(ex, this.GetActionName(), this.GetUserId(), this.GetTenantId(), searchSortFilter.ConvertToJson());
-
-                return new BaseResponse(false, ErrorMessageConstant.UnknowException);
-            }
-        }
-
-        [HttpPost]
-        public async Task<BaseResponse> PostAsync([FromBody] SubscriptionPlanDto subscriptionPlan)
-        {
-            try
-            {
-                if (subscriptionPlan is null)
-                    throw new KnownException(ErrorMessageConstant.MethodParameterNull);
-
-                var validator = new SubscriptionPlanAddValidator();
-                var results = validator.Validate(subscriptionPlan);
-
-                if (!results.IsValid)
-                {
-                    var errorMessages = results.Errors.Select(a => a.ErrorMessage).ToList();
-                    return new BaseResponse(false, data: subscriptionPlan, messages: errorMessages);
-                }
-
-                var newSubscriptionPlan = new SubscriptionPlanModel()
-                {
-                    Harga = subscriptionPlan.Harga,
-                    MasaAktif = subscriptionPlan.MasaAktif,
-                    Nama = subscriptionPlan.Nama,
-                    IsTrial = subscriptionPlan.IsTrial,
-                    RecordStatus = subscriptionPlan.RecordStatus,
-                    Deskripsi = subscriptionPlan.Deskripsi
-                };
-
-                await subscriptionRepository.CreateAsync(newSubscriptionPlan);
-
-                // activityLogService.SaveUserActivityLog(this.GetActionName(), this.GetUserId(),
-                // this.GetTenantId(), newTenant.ConvertToJson());
-
-                return new BaseResponse(true, newSubscriptionPlan, "Subscription Plan Berhasil Ditambahkan");
-            }
-            catch (KnownException ex)
-            {
-                if (ex.IsSaveToLog)
-                {
-                    // activityLogService.SaveErrorLog(ex, this.GetActionName(), this.GetUserId(), this.GetTenantId(), tenant.ConvertToJson());
-                }
-
-                return new BaseResponse(false, ex.Message);
-            }
-            catch (Exception)
-            {
-                // activityLogService.SaveErrorLog(ex, this.GetActionName(), this.GetUserId(), this.GetTenantId());
-
-                return new BaseResponse(false, ErrorMessageConstant.UnknowException);
-            }
-        }
+        [HttpGet("search")]
+        public Task<BaseResponse> SearchSortFilterPagingAsync([FromQuery] SearchSortFilterPagingDto filter) =>
+            ExecuteAsync(async () =>
+                new BaseResponse(true, await subscriptionRepository.SearchSortFilterPagingAsync(filter)));
 
         [HttpGet("getbyid/{id}")]
-        public async Task<BaseResponse> GetByIdAsync(string id)
-        {
-            try
-            {
-                if (string.IsNullOrEmpty(id))
-                    throw new KnownException(ErrorMessageConstant.MethodParameterNull);
-
-                var subscriptionPlan = await subscriptionRepository.FindByIdWithFeaturesAsync(id);
-
-                if (subscriptionPlan is null)
-                    throw new KnownException(ErrorMessageConstant.ItemNotFound.ReplaceData("Subscription Plan"));
-
-                return new BaseResponse(true, subscriptionPlan);
-            }
-            catch (KnownException ex)
-            {
-                // if (ex.IsSaveToLog)
-                // {
-                //     activityLogService.SaveErrorLog(ex, this.GetActionName(), this.GetUserId(), this.GetTenantId());
-                // }
-
-                return new BaseResponse(false, ex.Message);
-            }
-            catch (Exception)
-            {
-                // activityLogService.SaveErrorLog(ex, this.GetActionName(), this.GetUserId(), this.GetTenantId());
-
-                return new BaseResponse(false, ErrorMessageConstant.UnknowException);
-            }
-        }
+        public Task<BaseResponse> GetByIdAsync(string id) =>
+            ExecuteAsync(async () => Found(await subscriptionRepository.FindByIdWithFeaturesAsync(id)));
 
         [HttpGet("getbyidwithfeatures/{id}")]
-        public async Task<BaseResponse> GetByIdWithFeaturesAsync(string id)
-        {
-            try
+        public Task<BaseResponse> GetByIdWithFeaturesAsync(string id) =>
+            ExecuteAsync(async () => Found(await subscriptionRepository.FindByIdWithAssignUnassignFeaturesAsync(id)));
+
+        [HttpPost]
+        public Task<BaseResponse> PostAsync([FromBody] SubscriptionPlanDto dto) =>
+            ExecuteAsync(async () =>
             {
-                if (string.IsNullOrEmpty(id))
-                    throw new KnownException(ErrorMessageConstant.MethodParameterNull);
+                var errors = Validate(dto);
+                if (errors.Count > 0)
+                    return new BaseResponse(false, data: dto, messages: errors);
 
-                var subscriptionPlan = await subscriptionRepository.FindByIdWithAssignUnassignFeaturesAsync(id);
-
-                if (subscriptionPlan is null)
-                    throw new KnownException(ErrorMessageConstant.ItemNotFound.ReplaceData("Subscription Plan"));
-
-                return new BaseResponse(true, subscriptionPlan);
-            }
-            catch (KnownException ex)
-            {
-                // if (ex.IsSaveToLog)
-                // {
-                //     activityLogService.SaveErrorLog(ex, this.GetActionName(), this.GetUserId(), this.GetTenantId());
-                // }
-
-                return new BaseResponse(false, ex.Message);
-            }
-            catch (Exception)
-            {
-                // activityLogService.SaveErrorLog(ex, this.GetActionName(), this.GetUserId(), this.GetTenantId());
-
-                return new BaseResponse(false, ErrorMessageConstant.UnknowException);
-            }
-        }
-
-        [HttpPut("updatefeatures/{id}")]
-        public async Task<BaseResponse> UpdateFeaturesAsync(string id, [FromBody] SubscriptionPlanWithFeatureDto subscriptionPlan)
-        {
-            try
-            {
-                if (subscriptionPlan is null)
-                    throw new KnownException(ErrorMessageConstant.MethodParameterNull);
-                
-                var validator = new SubscriptionPlanWithFeatureDtoValidator();
-                var results = validator.Validate(subscriptionPlan);
-
-                if (!results.IsValid)
+                var plan = new SubscriptionPlanModel
                 {
-                    var errorMessages = results.Errors.Select(a => a.ErrorMessage).ToList();
-                    return new BaseResponse(false, data: subscriptionPlan, messages: errorMessages);
-                }
+                    Nama = dto.Nama,
+                    Harga = dto.Harga,
+                    MasaAktif = dto.MasaAktif,
+                    IsTrial = dto.IsTrial,
+                    RecordStatus = dto.RecordStatus,
+                    Deskripsi = dto.Deskripsi
+                };
 
-                var subscriptionPlanExisting = await subscriptionRepository.FindByIdAsync(id);
+                await subscriptionRepository.CreateAsync(plan, dto.Features);
 
-                if (subscriptionPlanExisting is null)
-                    throw new KnownException(ErrorMessageConstant.ItemNotFound.ReplaceData("Subscription Plan"));
+                return new BaseResponse(true, plan, "Subscription Plan Berhasil Ditambahkan");
+            });
 
-                await subscriptionRepository.UpdateRoleModulByListModuleAsync(subscriptionPlan);
-
-                return new BaseResponse(true, "Fitur Subscription Berhasil Diedit");
-            }
-            catch (KnownException ex)
+        [HttpPut("{id}")]
+        public Task<BaseResponse> PutAsync(string id, [FromBody] SubscriptionPlanDto dto) =>
+            ExecuteAsync(async () =>
             {
-                // if (ex.IsSaveToLog)
-                // {
-                //     activityLogService.SaveErrorLog(ex, this.GetActionName(), this.GetUserId(), this.GetTenantId());
-                // }
+                var errors = Validate(dto);
+                if (errors.Count > 0)
+                    return new BaseResponse(false, data: dto, messages: errors);
 
-                return new BaseResponse(false, ex.Message);
-            }
-            catch (Exception)
+                await subscriptionRepository.UpdateAsync(id, dto);
+
+                return new BaseResponse(true, "Subscription Plan Berhasil Diedit");
+            });
+
+        [HttpDelete("{id}")]
+        public Task<BaseResponse> DeleteAsync(string id) =>
+            ExecuteAsync(async () =>
             {
-                // activityLogService.SaveErrorLog(ex, this.GetActionName(), this.GetUserId(), this.GetTenantId());
-                return new BaseResponse(false, ErrorMessageConstant.UnknowException);
-            }
-        }
+                await subscriptionRepository.DeleteAsync(id);
+
+                return new BaseResponse(true, "Subscription Plan Berhasil Dihapus");
+            });
 
         [HttpGet("features")]
-        public async Task<BaseResponse> GetAllFeaturesAsync()
+        public Task<BaseResponse> GetAllFeaturesAsync() =>
+            ExecuteAsync(() => Task.FromResult(
+                new BaseResponse(true, data: subscriptionRepository.GetAllFeatures())));
+
+        private static List<string> Validate(SubscriptionPlanDto dto) =>
+            new SubscriptionPlanValidator().Validate(dto).Errors.Select(a => a.ErrorMessage).ToList();
+
+        private static BaseResponse Found(SubscriptionPlanDto? dto) =>
+            dto is null
+                ? new BaseResponse(false, ErrorMessageConstant.ItemNotFound.ReplaceData("Subscription Plan"))
+                : new BaseResponse(true, dto);
+
+        private static async Task<BaseResponse> ExecuteAsync(Func<Task<BaseResponse>> action)
         {
             try
             {
-                var features = subscriptionRepository.GetAllFeatures();
-                return new BaseResponse(true, data: features);
+                return await action();
+            }
+            catch (KnownException ex)
+            {
+                return new BaseResponse(false, ex.Message);
             }
             catch (Exception)
             {
+                // TODO: activity log
                 return new BaseResponse(false, ErrorMessageConstant.UnknowException);
             }
         }
