@@ -86,7 +86,8 @@ namespace AzposAdminApi.Repositories.Subscription
                 SubscriptionPlanId = tenantSubscription.SubscriptionPlanId,
                 MasaAktif = tenantSubscription.MasaAktif,
                 ActiveFromDate = DateTime.UtcNow,
-                ActiveUntilDate = DateTime.UtcNow.AddDays(tenantSubscription.MasaAktif)
+                ActiveUntilDate = DateTime.UtcNow.AddDays(tenantSubscription.MasaAktif),
+                RecordStatus = RecordStatusConstant.Active
             };
 
             actionModelHelper.AssignCreateModel(newTenantSubscription, tableName, tenant?.TenantId ?? "", null);
