@@ -112,6 +112,32 @@ namespace AzposAdminApi.Repositories.Subscription
             };
         }
 
+        // Registration page: active plans with their features, cheapest first
+        public async Task<List<SubscriptionPlanDto>> GetAllWithFeaturesAsync()
+        {
+            var plans = await Plans
+                .Where(a => a.RecordStatus == RecordStatusConstant.Active)
+                .OrderBy(a => a.Harga).ThenBy(a => a.Nama)
+                .ToListAsync();
+
+            var planIds = plans.Select(a => a.SubscriptionPlanId).ToList();
+
+            // One query for all features, to avoid one query per plan
+            var features = await dBContext.SubscriptionFeature
+                .Where(a => planIds.Contains(a.SubscriptionPlanId)
+                            && a.RecordStatus == RecordStatusConstant.Active)
+                .OrderBy(a => a.Category).ThenBy(a => a.Feature)
+                .ToListAsync();
+
+            var featuresByPlan = features.ToLookup(a => a.SubscriptionPlanId);
+
+            var result = imapper.Map<List<SubscriptionPlanDto>>(plans);
+            foreach (var plan in result)
+                plan.Features = imapper.Map<List<SelectFeatureDto>>(featuresByPlan[plan.SubscriptionPlanId].ToList());
+
+            return result;
+        }
+
         // Detail page: assigned features only
         public async Task<SubscriptionPlanDto?> FindByIdWithFeaturesAsync(string id)
         {
