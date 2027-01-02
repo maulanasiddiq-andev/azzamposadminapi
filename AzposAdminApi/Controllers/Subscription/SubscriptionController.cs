@@ -57,6 +57,10 @@ namespace AzposAdminApi.Controllers.Subscription
                 return new BaseResponse(true, plan, "Subscription Plan Berhasil Ditambahkan");
             });
 
+        [HttpGet("getallwithfeatures")]
+        public Task<BaseResponse> GetAllWithFeaturesAsync() =>
+            ExecuteAsync(async () => new BaseResponse(true, data: await subscriptionRepository.GetAllWithFeaturesAsync()));
+
         [HttpPut("{id}")]
         public Task<BaseResponse> PutAsync(string id, [FromBody] SubscriptionPlanDto dto) =>
             ExecuteAsync(async () =>
